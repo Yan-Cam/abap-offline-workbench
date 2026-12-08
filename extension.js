@@ -25,6 +25,41 @@ const TASK_DIRS = [
   'test-reports'
 ];
 
+// All common languages offered in the code-language dropdown.
+const COMMON_LANGUAGES = [
+  'English',
+  '简体中文',
+  '繁體中文',
+  '日本語',
+  '한국어',
+  'Deutsch',
+  'Français',
+  'Español',
+  'Português',
+  'Italiano',
+  'Nederlands',
+  'Svenska',
+  'Polski',
+  'Русский',
+  'Türkçe',
+  'العربية',
+  'ไทย',
+  'Bahasa Indonesia',
+  'Tiếng Việt'
+];
+
+// Common SAP system releases offered in the system-version dropdown.
+const SYSTEM_RELEASES = [
+  'ECC 6.0',
+  'ECC 5.0',
+  'R/3 4.6C',
+  'R/3 Enterprise',
+  'S/4HANA',
+  'S/4HANA Cloud',
+  'BW 7.5',
+  'EWM 9.5'
+];
+
 /* ---------------- i18n ---------------- */
 
 const STRINGS = {
@@ -35,8 +70,12 @@ const STRINGS = {
     taskNameEmpty: 'Task name cannot be empty',
     progNamePrompt: 'Program name (custom programs must start with Z / Y)',
     progNameInvalid: 'Program name must start with Z or Y, letters/digits/underscore only',
-    specNoPrompt: 'Spec document number (FS / DWP number, optional)',
-    specNoPlaceholder: 'e.g. FS040 or DWP123456',
+    fsNoPrompt: 'FS number — functional spec document number (optional)',
+    fsNoPlaceholder: 'e.g. FS040',
+    dwpNoPrompt: 'DWP number (optional)',
+    dwpNoPlaceholder: 'e.g. DWP123456',
+    langPrompt: 'Select the code language (comments & UI texts)',
+    sysPrompt: 'Select the target SAP system release',
     descPrompt: 'Short description (optional)',
     descPlaceholder: 'e.g. Picking slip report development',
     sitePrompt: 'Select the target site',
@@ -70,8 +109,12 @@ const STRINGS = {
     taskNameEmpty: '任务名称不能为空',
     progNamePrompt: '程序名（自开发程序必须以 Z / Y 开头）',
     progNameInvalid: '程序名须以 Z 或 Y 开头，只能包含字母、数字、下划线',
-    specNoPrompt: '开发文档编号（FS / DWP 编号，可留空）',
-    specNoPlaceholder: '例如：FS040 或 DWP123456',
+    fsNoPrompt: 'FS 编号——功能规格书文档编号（可留空）',
+    fsNoPlaceholder: '例如：FS040',
+    dwpNoPrompt: 'DWP 编号（可留空）',
+    dwpNoPlaceholder: '例如：DWP123456',
+    langPrompt: '选择代码语言（注释与界面文本）',
+    sysPrompt: '选择目标 SAP 系统版本',
     descPrompt: '任务简述（可留空）',
     descPlaceholder: '例如：拣料单报表开发',
     sitePrompt: '选择目标 Site',
@@ -280,8 +323,8 @@ function buildAiPrompt(meta) {
 
 ## Task
 - Program: ${meta.programName}
-- Spec document: ${meta.specNo || '(to be added)'}
-- Site: ${meta.site || 'N/A'}
+- FS number: ${meta.fsNo || '(to be added)'}
+- DWP number: ${meta.dwpNo || '(to be added)'}
 - Description: ${meta.description || '(to be added)'}
 - Target system: ${meta.systemVersion}
 - Code language: ${meta.codeLanguage} (all comments and UI texts must be in this language)
@@ -313,7 +356,11 @@ function buildAiPrompt(meta) {
 
 function buildProgramStub(meta) {
   const line = '&' + '-'.repeat(68) + '*';
-  const title = [meta.taskName, meta.specNo && `Spec: ${meta.specNo}`].filter(Boolean).join(' — ');
+  const title = [
+    meta.taskName,
+    meta.fsNo && `FS: ${meta.fsNo}`,
+    meta.dwpNo && `DWP: ${meta.dwpNo}`
+  ].filter(Boolean).join(' — ');
   return `*${line}
 *& Report  ${meta.programName}
 *& ${title}
@@ -386,12 +433,19 @@ async function newTask() {
   });
   if (!progName) return;
 
-  const specNo = await vscode.window.showInputBox({
-    prompt: t('specNoPrompt'),
-    placeHolder: t('specNoPlaceholder'),
+  const fsNo = await vscode.window.showInputBox({
+    prompt: t('fsNoPrompt'),
+    placeHolder: t('fsNoPlaceholder'),
     ignoreFocusOut: true
   });
-  if (specNo === undefined) return;
+  if (fsNo === undefined) return;
+
+  const dwpNo = await vscode.window.showInputBox({
+    prompt: t('dwpNoPrompt'),
+    placeHolder: t('dwpNoPlaceholder'),
+    ignoreFocusOut: true
+  });
+  if (dwpNo === undefined) return;
 
   const desc = await vscode.window.showInputBox({
     prompt: t('descPrompt'),
@@ -400,20 +454,28 @@ async function newTask() {
   });
   if (desc === undefined) return;
 
-  const sites = getSites();
-  let site = sites[0];
-  if (sites.length > 1) {
-    const sel = await vscode.window.showQuickPick(
-      sites.map((s) => ({
-        label: s.name,
-        description: `${s.codeLanguage} · ${s.systemVersion}`,
-        site: s
-      })),
-      { placeHolder: t('sitePrompt') }
-    );
-    if (!sel) return;
-    site = sel.site;
-  }
+  // Code language and system release are independent choices (not bound to any site).
+  const defLang = codeLanguage();
+  const langSel = await vscode.window.showQuickPick(
+    [defLang, ...COMMON_LANGUAGES.filter((l) => l !== defLang)].map((l) => ({
+      label: l,
+      picked: l === defLang,
+      lang: l
+    })),
+    { placeHolder: t('langPrompt'), ignoreFocusOut: true }
+  );
+  if (!langSel) return;
+
+  const defSys = getConfig().get('systemVersion') || SYSTEM_RELEASES[0];
+  const sysSel = await vscode.window.showQuickPick(
+    [defSys, ...SYSTEM_RELEASES.filter((s) => s !== defSys)].map((s) => ({
+      label: s,
+      picked: s === defSys,
+      sys: s
+    })),
+    { placeHolder: t('sysPrompt'), ignoreFocusOut: true }
+  );
+  if (!sysSel) return;
 
   const taskRoot = path.join(folder.uri.fsPath, taskName.trim());
   if (fs.existsSync(taskRoot)) {
@@ -432,12 +494,12 @@ async function newTask() {
   const meta = {
     taskName: taskName.trim(),
     programName: progName.toUpperCase(),
-    specNo: (specNo || '').trim(),
+    fsNo: (fsNo || '').trim(),
+    dwpNo: (dwpNo || '').trim(),
     description: (desc || '').trim(),
-    site: site.name,
-    codeLanguage: site.codeLanguage,
-    programPrefix: site.programPrefix || getConfig().get('programPrefix') || 'Z',
-    systemVersion: site.systemVersion || getConfig().get('systemVersion') || 'ECC 6.0',
+    codeLanguage: langSel.lang,
+    programPrefix: getConfig().get('programPrefix') || 'Z',
+    systemVersion: sysSel.sys,
     createdAt: new Date().toISOString()
   };
 
@@ -587,7 +649,7 @@ async function genHeader() {
   const line = '&' + '-'.repeat(68) + '*';
   const header = `*${line}
 *& ${L.report}  ${progName}
-*& ${[meta.taskName, meta.specNo && `Spec: ${meta.specNo}`].filter(Boolean).join(' — ')}
+*& ${[meta.taskName, meta.fsNo && `FS: ${meta.fsNo}`, meta.dwpNo && `DWP: ${meta.dwpNo}`].filter(Boolean).join(' — ')}
 *& ${L.description}: ${meta.description || 'TBD'}
 *& ${L.system}: ${meta.systemVersion || getConfig().get('systemVersion') || 'ECC 6.0'}
 *& ${L.version}: V1.0    Date: ${today()}    ${L.author}:

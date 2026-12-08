@@ -2,7 +2,7 @@
   "name": "abap-offline-workbench",
   "displayName": "ABAP Offline Workbench",
   "description": "Offline ABAP AI development workbench: develop ABAP with any AI tool without connecting it to your SAP system. Scaffolds task folders, rules, spec documents, backups and memories, and supports multi-site migration.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "unrpyc",
   "license": "MIT",
   "repository": {
@@ -50,20 +50,24 @@
             "简体中文",
             "繁體中文",
             "日本語",
+            "한국어",
             "Deutsch",
             "Français",
             "Español",
             "Português",
             "Italiano",
-            "한국어",
             "Nederlands",
+            "Svenska",
+            "Polski",
             "Русский",
+            "Türkçe",
+            "العربية",
             "ไทย",
             "Bahasa Indonesia",
             "Tiếng Việt"
           ],
           "default": "English",
-          "description": "Language used for code comments and UI texts. Written into the generated rules file so the AI follows it."
+          "description": "Default language for code comments and UI texts (chosen per task at creation). Written into the generated rules file so the AI follows it."
         },
         "aow.programPrefix": {
           "type": "string",
@@ -72,8 +76,18 @@
         },
         "aow.systemVersion": {
           "type": "string",
+          "enum": [
+            "ECC 6.0",
+            "ECC 5.0",
+            "R/3 4.6C",
+            "R/3 Enterprise",
+            "S/4HANA",
+            "S/4HANA Cloud",
+            "BW 7.5",
+            "EWM 9.5"
+          ],
           "default": "ECC 6.0",
-          "description": "Default target SAP system release, written into the rules file for the AI."
+          "description": "Default target SAP system release (chosen per task at creation), written into the rules file for the AI."
         },
         "aow.customRules": {
           "type": "array",

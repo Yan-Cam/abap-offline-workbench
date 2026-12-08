@@ -1,5 +1,12 @@
 # Change Log
 
+## 0.3.0
+
+- Code language and system release are now independent per-task dropdowns at task creation (no longer bound to sites).
+- Code language expanded to 19 common languages; system release offered as a dropdown (ECC 6.0 / S/4HANA ...).
+- FS number and DWP number are separate metadata fields, shown in AI_PROMPT.md, program stubs and generated headers.
+- README Chinese section now in Simplified Chinese.
+
 ## 0.2.0
 
 - Full English rewrite of the extension and all generated files; generated folder tree is now English-named (`docs/`, `rules/`, `src/`, `backup/`, `reference/`, `memory/`, `aux/`, `test-data/`, `test-reports/`).
