@@ -1,0 +1,9 @@
+.git/**
+.github/**
+.vscode/**
+.gitignore
+.vscodeignore
+**/*.map
+node_modules/**
+**/.DS_Store
+**/tsconfig.json

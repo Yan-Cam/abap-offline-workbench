@@ -1,0 +1,132 @@
+{
+  "name": "abap-offline-workbench",
+  "displayName": "ABAP Offline Workbench",
+  "description": "離線 ABAP AI 開發工作台：無需連接 SAP 系統，一鍵初始化開發目錄、規則文件與開發文檔，配合任意 AI 工具完成 ABAP 開發。",
+  "version": "0.1.0",
+  "publisher": "unrpyc",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Other"
+  ],
+  "keywords": [
+    "abap",
+    "sap",
+    "offline",
+    "ai",
+    "離線",
+    "离线"
+  ],
+  "activationEvents": [
+    "onLanguage:abap"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "ABAP Offline Workbench",
+      "properties": {
+        "aow.language": {
+          "type": "string",
+          "enum": [
+            "繁體中文",
+            "簡體中文"
+          ],
+          "default": "繁體中文",
+          "description": "生成規則文件與程式頭註釋時使用的語言。"
+        },
+        "aow.programPrefix": {
+          "type": "string",
+          "default": "ZRMMW15",
+          "description": "自訂程式名稱前綴，例如 ZRMMW15 表示新程式預設為 ZRMMW15xx。"
+        },
+        "aow.systemVersion": {
+          "type": "string",
+          "default": "ECC 6.0",
+          "description": "目標 SAP 系統版本，會寫入規則文件供 AI 參考。"
+        },
+        "aow.rulesTemplatePath": {
+          "type": "string",
+          "default": "",
+          "description": "自訂規則模板文件路徑（留空使用內建模板）。"
+        }
+      }
+    },
+    "languages": [
+      {
+        "id": "abap",
+        "extensions": [
+          ".abap",
+          ".abp"
+        ],
+        "aliases": [
+          "ABAP",
+          "abap"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "abap",
+        "scopeName": "source.abap",
+        "path": "./syntaxes/abap.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "abap",
+        "path": "./snippets/abap.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "aow.newTask",
+        "title": "ABAP: 新建開發任務（初始化目錄與規則）"
+      },
+      {
+        "command": "aow.importSpec",
+        "title": "ABAP: 導入開發文檔"
+      },
+      {
+        "command": "aow.backupCode",
+        "title": "ABAP: 備份代碼（時間戳快照）"
+      },
+      {
+        "command": "aow.saveMemory",
+        "title": "ABAP: 保存對話記憶"
+      },
+      {
+        "command": "aow.genHeader",
+        "title": "ABAP: 生成程式頭註釋"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "when": "resourceExtname == .abap",
+          "command": "aow.backupCode",
+          "group": "7_modification"
+        }
+      ],
+      "editor/context": [
+        {
+          "when": "resourceLangId == abap",
+          "command": "aow.genHeader",
+          "group": "1_modification"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "package": "vsce package",
+    "publish": "vsce publish"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.2.1"
+  }
+}

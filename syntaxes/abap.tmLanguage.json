@@ -1,0 +1,51 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "ABAP",
+  "scopeName": "source.abap",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#numbers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.asterisk.abap",
+          "match": "^\\*.*$"
+        },
+        {
+          "name": "comment.line.quotation.abap",
+          "match": "\".*$"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.single.abap",
+      "begin": "'",
+      "end": "'",
+      "patterns": [
+        { "name": "constant.character.escape.abap", "match": "''" }
+      ]
+    },
+    "keywords": {
+      "name": "keyword.control.abap",
+      "match": "(?i)\\b(REPORT|PROGRAM|START-OF-SELECTION|END-OF-SELECTION|INITIALIZATION|AT\\s+(SELECTION-SCREEN|LINE-SELECTION|USER-COMMAND)|FORM|ENDFORM|PERFORM|FUNCTION|ENDFUNCTION|FUNCTION-POOL|MODULE|ENDMODULE|CLASS|ENDCLASS|METHOD|ENDMETHOD|INTERFACE|ENDINTERFACE|IMPLEMENTATION|DATA|TYPES|CONSTANTS|TABLES|PARAMETERS|SELECT-OPTIONS|RANGES|FIELD-SYMBOLS|SELECT|ENDSELECT|LOOP|ENDLOOP|AT\\s+END|DO|ENDDO|WHILE|ENDWHILE|IF|ELSEIF|ELSE|ENDIF|CASE|WHEN|ENDCASE|TRY|CATCH|ENDTRY|RAISE|MESSAGE|WRITE|READ|APPEND|MODIFY|DELETE|INSERT|CLEAR|REFRESH|FREE|SORT|DESCRIBE|ASSIGN|CONCATENATE|SPLIT|TRANSLATE|REPLACE|CONDENSE|SHIFT|FIND|SYST|SY|SUBMIT|CALL\\s+(TRANSACTION|FUNCTION|METHOD|SCREEN)|LEAVE|RETURN|CHECK|EXIT|CONTINUE|AUTHORITY-CHECK|OPEN\\s+DATASET|CLOSE\\s+DATASET|GET\\s+(PARAMETER|RUN\\s+TIME)|EXPORT|IMPORT|MOVE-CORRESPONDING|CORRESPONDING|INTO|FROM|WHERE|GROUP\\s+BY|ORDER\\s+BY|HAVING|INNER\\s+JOIN|LEFT\\s+(OUTER\\s+)?JOIN|AS|ASCENDING|DESCENDING|INTO\\s+TABLE|WORK\\s+AREA|SUMMARY|OCCURS|TYPE\\s+(POOL|GROUP)|LIKE|TYPE|VALUE|DEFAULT|OBLIGATORY|NO-DISPLAY|VISIBLE|LENGTH|DECIMALS|STRUCTURE|STANDARD\\s+TABLE|SORTED\\s+TABLE|HASHED\\s+TABLE|LINE\\s+OF|REF\\s+TO|STRING|XSTRING)\\b"
+    },
+    "types": {
+      "name": "storage.type.abap",
+      "match": "(?i)\\b(CHAR|NUMC|DEC|INT1|INT2|INT4|INT8|FLOAT|QUAN|UNIT|CURR|CUKY|DATS|TIMS|CLNT|LANG|LRAW|RAWSTRING|SSTRING|RAW|VARC|TEXT\\d+|QUAN\\d+|DEC\\d+)\\b"
+    },
+    "constants": {
+      "name": "constant.language.abap",
+      "match": "(?i)\\b(ABAP_TRUE|ABAP_FALSE|ABAP_UNDEFINED|SPACE|INITIAL|NULL|SELF)\\b"
+    },
+    "numbers": {
+      "name": "constant.numeric.abap",
+      "match": "\\b\\d+(\\.\\d+)?\\b"
+    }
+  }
+}

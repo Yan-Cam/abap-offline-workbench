@@ -1,0 +1,46 @@
+{
+  "ABAP Program Header": {
+    "prefix": "aowheader",
+    "description": "程式頭註釋（ABAP Offline Workbench 風格）",
+    "body": [
+      "*&---------------------------------------------------------------------*",
+      "*& Report  ${1:ZPROGRAM}",
+      "*& ${2:任務名稱}（${3:FS編號}）",
+      "*& 說明：${4:說明}",
+      "*& 系統：${5:ECC 6.0}",
+      "*& 版本：V1.0    日期：${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DATE}    作者：${6}",
+      "*&---------------------------------------------------------------------*",
+      "REPORT ${1/(.+)/${1:/downcase}/}."
+    ]
+  },
+  "SELECT block": {
+    "prefix": "sel",
+    "description": "SELECT ... ENDSELECT",
+    "body": [
+      "SELECT ${1:*}",
+      "  FROM ${2:table}",
+      "  INTO ${3:wa}",
+      "  WHERE ${4:condition}.",
+      "  ${0}",
+      "ENDSELECT."
+    ]
+  },
+  "LOOP block": {
+    "prefix": "loop",
+    "description": "LOOP AT ... ENDLOOP",
+    "body": [
+      "LOOP AT ${1:itab} INTO ${2:wa}.",
+      "  ${0}",
+      "ENDLOOP."
+    ]
+  },
+  "FORM routine": {
+    "prefix": "form",
+    "description": "FORM ... ENDFORM",
+    "body": [
+      "FORM ${1:routine_name}.",
+      "  ${0}",
+      "ENDFORM."
+    ]
+  }
+}
