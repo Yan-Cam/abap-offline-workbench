@@ -1,8 +1,8 @@
 {
   "name": "abap-offline-workbench",
   "displayName": "ABAP Offline Workbench",
-  "description": "離線 ABAP AI 開發工作台：無需連接 SAP 系統，一鍵初始化開發目錄、規則文件與開發文檔，配合任意 AI 工具完成 ABAP 開發。",
-  "version": "0.1.0",
+  "description": "Offline ABAP AI development workbench: develop ABAP with any AI tool without connecting it to your SAP system. Scaffolds task folders, rules, spec documents, backups and memories, and supports multi-site migration.",
+  "version": "0.2.0",
   "publisher": "unrpyc",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -19,8 +19,8 @@
     "sap",
     "offline",
     "ai",
-    "離線",
-    "离线"
+    "migration",
+    "多site"
   ],
   "activationEvents": [
     "onLanguage:abap"
@@ -30,29 +30,104 @@
     "configuration": {
       "title": "ABAP Offline Workbench",
       "properties": {
-        "aow.language": {
+        "aow.uiLanguage": {
           "type": "string",
           "enum": [
-            "繁體中文",
-            "簡體中文"
+            "English",
+            "简体中文"
           ],
-          "default": "繁體中文",
-          "description": "生成規則文件與程式頭註釋時使用的語言。"
+          "default": "English",
+          "description": "UI language of the extension itself."
+        },
+        "aow.codeLanguage": {
+          "type": "string",
+          "enum": [
+            "English",
+            "简体中文",
+            "繁體中文",
+            "日本語",
+            "Deutsch",
+            "Français",
+            "Español",
+            "Português",
+            "Italiano",
+            "한국어",
+            "Nederlands",
+            "Русский",
+            "ไทย",
+            "Bahasa Indonesia",
+            "Tiếng Việt"
+          ],
+          "default": "English",
+          "description": "Language used for code comments and UI texts. Written into the generated rules file so the AI follows it."
         },
         "aow.programPrefix": {
           "type": "string",
           "default": "ZRMMW15",
-          "description": "自訂程式名稱前綴，例如 ZRMMW15 表示新程式預設為 ZRMMW15xx。"
+          "description": "Default custom program name prefix, e.g. ZRMMW15 means new programs are ZRMMW15xx."
         },
         "aow.systemVersion": {
           "type": "string",
           "default": "ECC 6.0",
-          "description": "目標 SAP 系統版本，會寫入規則文件供 AI 參考。"
+          "description": "Default target SAP system release, written into the rules file for the AI."
+        },
+        "aow.customRules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "User-defined rules appended to every generated rules file. Add one quickly via \"ABAP: Add Custom Rule\"."
+        },
+        "aow.sites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Site code, e.g. CN, TW, EN."
+              },
+              "codeLanguage": {
+                "type": "string",
+                "description": "Code language for this site."
+              },
+              "programPrefix": {
+                "type": "string",
+                "description": "Program name prefix used at this site."
+              },
+              "systemVersion": {
+                "type": "string",
+                "description": "SAP release at this site."
+              }
+            }
+          },
+          "default": [
+            {
+              "name": "CN",
+              "codeLanguage": "简体中文",
+              "programPrefix": "ZRMMW15",
+              "systemVersion": "ECC 6.0"
+            },
+            {
+              "name": "TW",
+              "codeLanguage": "繁體中文",
+              "programPrefix": "ZRMMW15",
+              "systemVersion": "ECC 6.0"
+            },
+            {
+              "name": "EN",
+              "codeLanguage": "English",
+              "programPrefix": "ZRMMW15",
+              "systemVersion": "S/4HANA"
+            }
+          ],
+          "description": "Site definitions for multi-site development and migration (e.g. develop at CN site, migrate to TW site)."
         },
         "aow.rulesTemplatePath": {
           "type": "string",
           "default": "",
-          "description": "自訂規則模板文件路徑（留空使用內建模板）。"
+          "description": "Path to a custom rules template file (overrides the built-in template). Placeholders: {PREFIX}, {SYSTEM_VERSION}, {CODE_LANGUAGE}."
         }
       }
     },
@@ -86,23 +161,31 @@
     "commands": [
       {
         "command": "aow.newTask",
-        "title": "ABAP: 新建開發任務（初始化目錄與規則）"
+        "title": "ABAP: New Development Task"
       },
       {
         "command": "aow.importSpec",
-        "title": "ABAP: 導入開發文檔"
+        "title": "ABAP: Import Spec Document"
       },
       {
         "command": "aow.backupCode",
-        "title": "ABAP: 備份代碼（時間戳快照）"
+        "title": "ABAP: Backup Code"
       },
       {
         "command": "aow.saveMemory",
-        "title": "ABAP: 保存對話記憶"
+        "title": "ABAP: Save Conversation Memory"
       },
       {
         "command": "aow.genHeader",
-        "title": "ABAP: 生成程式頭註釋"
+        "title": "ABAP: Generate Program Header"
+      },
+      {
+        "command": "aow.addRule",
+        "title": "ABAP: Add Custom Rule"
+      },
+      {
+        "command": "aow.migrateTask",
+        "title": "ABAP: Migrate Task to Another Site"
       }
     ],
     "menus": {

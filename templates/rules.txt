@@ -1,0 +1,13 @@
+1. Follow the development standards strictly.
+2. All comments and UI texts must be in {CODE_LANGUAGE}. Never mix languages.
+3. Target system release: {SYSTEM_VERSION} (adjust if needed).
+4. Before every code change, create a timestamped folder under "backup/" and save the current version there.
+5. Save all AI conversation memories as .txt files under "memory/".
+6. At the start of every conversation, read the "memory/" folder first to align context.
+7. The final code goes into "src/"; the developer copies it into SAP manually.
+8. Images embedded in spec documents must be reviewed, not ignored.
+9. "aux/" contains table structures and field references for the spec.
+10. The program header comment is generated from the spec document; copy document numbers verbatim.
+11. Language-dependent values must use text elements / multi-language handling — no hard-coded literals.
+12. Program naming convention: {PREFIX}xx.
+13. This environment is offline — the AI cannot connect to SAP; all in-system verification is done by the developer via the cloud desktop.

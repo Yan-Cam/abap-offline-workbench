@@ -1,40 +1,127 @@
-// ABAP Offline Workbench — 離線 ABAP AI 開發工作台
-// 核心思路：本地維護「任務目錄 + 規則 + 開發文檔 + 記憶 + 備份」，
-// 由 AI（任意工具）根據規則與文檔產出代碼，用戶再貼回雲桌面上的 SAP 系統。
+// ABAP Offline Workbench
+// Offline ABAP AI development workbench.
+//
+// The extension never connects to any SAP system. It maintains a local
+// "task folder" (docs / rules / src / backup / memory / ...) so that any AI
+// tool can develop ABAP code against the spec documents; the developer then
+// pastes the result into SAP via the cloud desktop.
+//
+// All user-facing strings are localised through t() — UI language is
+// configurable (English / Simplified Chinese).
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 
 const TASK_META = '.aow-task.json';
 const TASK_DIRS = [
-  '開發文檔',
-  '規則',
-  '修改代碼',
-  '備份代碼',
-  '參考代碼',
-  '記憶',
-  '輔助資料',
-  '測試數據',
-  '測試報告'
+  'docs',
+  'rules',
+  'src',
+  'backup',
+  'reference',
+  'memory',
+  'aux',
+  'test-data',
+  'test-reports'
 ];
 
-/** @param {vscode.ExtensionContext} context */
-function activate(context) {
-  context.subscriptions.push(
-    vscode.commands.registerCommand('aow.newTask', newTask),
-    vscode.commands.registerCommand('aow.importSpec', importSpec),
-    vscode.commands.registerCommand('aow.backupCode', backupCode),
-    vscode.commands.registerCommand('aow.saveMemory', saveMemory),
-    vscode.commands.registerCommand('aow.genHeader', genHeader)
-  );
+/* ---------------- i18n ---------------- */
+
+const STRINGS = {
+  en: {
+    noWorkspace: 'Please open a workspace folder first (File → Open Folder).',
+    taskNamePrompt: 'Task name (used as the folder name)',
+    taskNamePlaceholder: 'e.g. Print Picking Slip',
+    taskNameEmpty: 'Task name cannot be empty',
+    progNamePrompt: 'Program name (custom programs must start with Z / Y)',
+    progNameInvalid: 'Program name must start with Z or Y, letters/digits/underscore only',
+    specNoPrompt: 'Spec document number (FS / DWP number, optional)',
+    specNoPlaceholder: 'e.g. FS040 or DWP123456',
+    descPrompt: 'Short description (optional)',
+    descPlaceholder: 'e.g. Picking slip report development',
+    sitePrompt: 'Select the target site',
+    folderExists: 'Folder already exists:',
+    useAnyway: 'Use this folder anyway',
+    taskCreated: 'Development task created:',
+    selectTargetTask: 'Select the target development task',
+    noTaskFound: 'No development task found (missing .aow-task.json). Run "ABAP: New Development Task" first.',
+    specImported: 'document(s) imported into "docs/":',
+    pickSpec: 'Select spec document(s) to import',
+    noAbapFiles: 'No .abap files found in the workspace.',
+    pickBackup: 'Select the .abap file to back up',
+    backedUp: 'Backed up:',
+    pickMemoryTask: 'Select the task to save the memory to',
+    memoryPrompt: 'Enter a summary of this conversation (timestamp is recorded automatically)',
+    memoryPlaceholder: 'e.g. Selection logic done; next: print layout',
+    memorySaved: 'Memory saved:',
+    noEditor: 'Please open an .abap file first.',
+    rulePrompt: 'Enter the custom rule text',
+    rulePlaceholder: 'e.g. Never use SELECT * — always list fields explicitly',
+    ruleAdded: 'Custom rule added to aow.customRules:',
+    migratePickSite: 'Select the target site to migrate to',
+    migrated: 'Task migrated to',
+    migrateExists: 'Target folder already exists:',
+    nothing: 'Operation cancelled.'
+  },
+  'zh-CN': {
+    noWorkspace: '请先打开一个工作区文件夹（文件 → 打开文件夹）。',
+    taskNamePrompt: '任务名称（将作为文件夹名）',
+    taskNamePlaceholder: '例如：打印拣料单',
+    taskNameEmpty: '任务名称不能为空',
+    progNamePrompt: '程序名（自开发程序必须以 Z / Y 开头）',
+    progNameInvalid: '程序名须以 Z 或 Y 开头，只能包含字母、数字、下划线',
+    specNoPrompt: '开发文档编号（FS / DWP 编号，可留空）',
+    specNoPlaceholder: '例如：FS040 或 DWP123456',
+    descPrompt: '任务简述（可留空）',
+    descPlaceholder: '例如：拣料单报表开发',
+    sitePrompt: '选择目标 Site',
+    folderExists: '文件夹已存在：',
+    useAnyway: '仍使用该文件夹',
+    taskCreated: '开发任务已创建：',
+    selectTargetTask: '选择目标开发任务',
+    noTaskFound: '未找到开发任务（缺少 .aow-task.json），请先执行 "ABAP: New Development Task"。',
+    specImported: '个文档已导入到 "docs/"：',
+    pickSpec: '选择要导入的开发文档',
+    noAbapFiles: '工作区中没有 .abap 文件。',
+    pickBackup: '选择要备份的 .abap 文件',
+    backedUp: '已备份：',
+    pickMemoryTask: '选择要保存记忆的开发任务',
+    memoryPrompt: '输入本次对话记忆摘要（时间会自动记录）',
+    memoryPlaceholder: '例如：取数逻辑已完成，下一步处理打印格式',
+    memorySaved: '记忆已保存：',
+    noEditor: '请先打开一个 .abap 文件。',
+    rulePrompt: '输入自定义规则内容',
+    rulePlaceholder: '例如：禁止使用 SELECT *，必须显式列出字段',
+    ruleAdded: '自定义规则已添加到 aow.customRules：',
+    migratePickSite: '选择要迁移到的目标 Site',
+    migrated: '任务已迁移到',
+    migrateExists: '目标文件夹已存在：',
+    nothing: '操作已取消。'
+  }
+};
+
+function uiLang() {
+  return getConfig().get('uiLanguage') || 'English';
 }
 
-function deactivate() {}
+function t(key) {
+  const table = STRINGS[uiLang()] || STRINGS.en;
+  return table[key] || STRINGS.en[key] || key;
+}
 
-/* ---------------- 工具函數 ---------------- */
+/* ---------------- helpers ---------------- */
 
 function getConfig() {
   return vscode.workspace.getConfiguration('aow');
+}
+
+function codeLanguage() {
+  return getConfig().get('codeLanguage') || 'English';
+}
+
+function getSites() {
+  const sites = getConfig().get('sites');
+  return Array.isArray(sites) && sites.length > 0 ? sites : DEFAULT_SITES;
 }
 
 function timestamp() {
@@ -52,15 +139,14 @@ function today() {
 async function pickWorkspaceFolder() {
   const folders = vscode.workspace.workspaceFolders;
   if (!folders || folders.length === 0) {
-    vscode.window.showErrorMessage('請先打開一個工作區文件夾（File → Open Folder）。');
+    vscode.window.showErrorMessage(t('noWorkspace'));
     return undefined;
   }
   if (folders.length === 1) return folders[0];
-  const picked = await vscode.window.showWorkspaceFolderPick({ placeHolder: '選擇任務所在的工作區' });
-  return picked || undefined;
+  return (await vscode.window.showWorkspaceFolderPick({ placeHolder: t('selectTargetTask') })) || undefined;
 }
 
-/** 從某個文件路徑向上尋找任務根目錄（含 .aow-task.json） */
+/** Walk up from a file/directory to find the task root (folder containing .aow-task.json). */
 function findTaskRoot(startPath) {
   let dir = fs.statSync(startPath).isDirectory() ? startPath : path.dirname(startPath);
   while (true) {
@@ -79,216 +165,6 @@ function readTaskMeta(taskRoot) {
   }
 }
 
-function loadRulesTemplate() {
-  const custom = getConfig().get('rulesTemplatePath');
-  if (custom && fs.existsSync(custom)) {
-    return fs.readFileSync(custom, 'utf8');
-  }
-  const builtin = path.join(__dirname, 'templates', 'rules-zh-tw.txt');
-  if (fs.existsSync(builtin)) return fs.readFileSync(builtin, 'utf8');
-  return DEFAULT_RULES;
-}
-
-/* ---------------- 命令：新建開發任務 ---------------- */
-
-async function newTask() {
-  const folder = await pickWorkspaceFolder();
-  if (!folder) return;
-
-  const taskName = await vscode.window.showInputBox({
-    prompt: '任務名稱（將以此為文件夾名）',
-    placeHolder: '例如：列印撿料單',
-    validateInput: (v) => (v && v.trim() ? undefined : '任務名稱不能為空'),
-    ignoreFocusOut: true
-  });
-  if (!taskName) return;
-
-  const prefix = getConfig().get('programPrefix') || 'ZRMMW15';
-  const progName = await vscode.window.showInputBox({
-    prompt: '程式名稱（自訂程式請以 Z / Y 開頭）',
-    value: prefix + 'xx',
-    validateInput: (v) =>
-      /^[ZY][A-Z0-9_]{2,39}$/i.test(v || '') ? undefined : '程式名稱須以 Z 或 Y 開頭，僅含字母、數字、底線',
-    ignoreFocusOut: true
-  });
-  if (!progName) return;
-
-  const specNo = await vscode.window.showInputBox({
-    prompt: '開發文檔編號（FS 編號 / DWP 編號，可留空）',
-    placeHolder: '例如：FS040 或 DWP123456',
-    ignoreFocusOut: true
-  });
-  if (specNo === undefined) return;
-
-  const desc = await vscode.window.showInputBox({
-    prompt: '任務簡述（可留空）',
-    placeHolder: '例如：列印揀料單報表開發',
-    ignoreFocusOut: true
-  });
-  if (desc === undefined) return;
-
-  const taskRoot = path.join(folder.uri.fsPath, taskName.trim());
-  if (fs.existsSync(taskRoot)) {
-    const overwrite = await vscode.window.showWarningMessage(
-      `文件夾已存在：${taskRoot}`,
-      { modal: true },
-      '繼續使用該文件夾'
-    );
-    if (!overwrite) return;
-  }
-
-  // 1. 建立標準目錄
-  fs.mkdirSync(taskRoot, { recursive: true });
-  for (const d of TASK_DIRS) fs.mkdirSync(path.join(taskRoot, d), { recursive: true });
-
-  // 2. 規則文件
-  const rules = loadRulesTemplate()
-    .replace(/\{PREFIX\}/g, prefix)
-    .replace(/\{SYSTEM_VERSION\}/g, getConfig().get('systemVersion') || 'ECC 6.0')
-    .replace(/\{LANGUAGE\}/g, getConfig().get('language') || '繁體中文')
-    .replace(/\{PROGRAM\}/g, progName.toUpperCase());
-  fs.writeFileSync(path.join(taskRoot, '規則', '基礎規則.txt'), rules, 'utf8');
-
-  // 3. 任務元數據
-  const meta = {
-    taskName: taskName.trim(),
-    programName: progName.toUpperCase(),
-    specNo: (specNo || '').trim(),
-    description: (desc || '').trim(),
-    systemVersion: getConfig().get('systemVersion') || 'ECC 6.0',
-    language: getConfig().get('language') || '繁體中文',
-    createdAt: new Date().toISOString()
-  };
-  fs.writeFileSync(path.join(taskRoot, TASK_META), JSON.stringify(meta, null, 2), 'utf8');
-
-  // 4. AI 指令文件（貼給任意 AI 的入口提示）
-  fs.writeFileSync(path.join(taskRoot, 'AI指令.md'), buildAiPrompt(meta), 'utf8');
-
-  // 5. 修改代碼夾中放一個佔位文件
-  const stub = path.join(taskRoot, '修改代碼', `${progName.toUpperCase()}.abap`);
-  if (!fs.existsSync(stub)) fs.writeFileSync(stub, buildProgramStub(meta), 'utf8');
-
-  // 6. 刷新並打開
-  await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
-  const doc = await vscode.workspace.openTextDocument(path.join(taskRoot, 'AI指令.md'));
-  await vscode.window.showTextDocument(doc);
-  vscode.window.showInformationMessage(`開發任務已創建：${taskRoot}`);
-}
-
-function buildAiPrompt(meta) {
-  return `# ${meta.taskName} — AI 開發指令
-
-## 任務資訊
-- 程式名稱：${meta.programName}
-- 開發文檔編號：${meta.specNo || '（待補充）'}
-- 任務簡述：${meta.description || '（待補充）'}
-- 目標系統：${meta.systemVersion}
-- 語言要求：${meta.language}
-
-## 給 AI 的固定要求（摘自「規則/基礎規則.txt」）
-1. 嚴格按照開發規範編碼，遵循本目錄下的規則文件。
-2. 所有註釋與界面文本統一使用${meta.language}，禁止混用。
-3. 每次修改前，先把當前代碼備份到「備份代碼/<時間戳>/」。
-4. 與 AI 的對話記憶保存為 txt 放入「記憶/」，每次對話開始前先讀取記憶對齊狀態。
-5. 開發文檔中的圖片需要一併參考，不可忽略。
-6. 「輔助資料/」中有開發文檔對應數據表的具體字段參考。
-7. 程式頂部註釋根據開發文檔自動生成。
-8. 特殊取值需做多語言處理，禁止硬編碼。
-9. 最終代碼放入「修改代碼/」，由用戶複製後貼回 SAP 系統（本環境離線，AI 無法連接 SAP）。
-
-## 目錄約定
-- \`開發文檔/\`：開發規格書（docx/pdf/xlsx/截圖）
-- \`修改代碼/\`：當前版本的程式代碼
-- \`備份代碼/\`：每次修改前的時間戳快照
-- \`參考代碼/\`：可參考的現有程序
-- \`輔助資料/\`：表結構、字段說明等
-- \`記憶/\`：AI 對話記憶
-- \`測試數據/\`、\`測試報告/\`：測試相關資料
-
-## 開發文檔索引
-（使用「ABAP: 導入開發文檔」命令後自動更新）
-`;
-}
-
-function buildProgramStub(meta) {
-  const line = '&' + '-'.repeat(68) + '*';
-  return `*${line}
-*& Report  ${meta.programName}
-*& ${meta.taskName}${meta.specNo ? '（' + meta.specNo + '）' : ''}
-*& 說明：${meta.description || '待補充'}
-*& 系統：${meta.systemVersion}
-*& ${line.slice(1)}
-REPORT ${meta.programName.toLowerCase()}.
-
-* TODO: 根據「開發文檔」與「規則/基礎規則.txt」開始開發。
-`;
-}
-
-/* ---------------- 命令：導入開發文檔 ---------------- */
-
-async function importSpec() {
-  const folder = await pickWorkspaceFolder();
-  if (!folder) return;
-
-  const picked = await vscode.window.showOpenDialog({
-    canSelectFiles: true,
-    canSelectFolders: false,
-    canSelectMany: true,
-    filters: {
-      '開發文檔': ['docx', 'doc', 'pdf', 'xlsx', 'xls', 'txt', 'png', 'jpg', 'jpeg'],
-      '所有文件': ['*']
-    },
-    title: '選擇要導入的開發文檔'
-  });
-  if (!picked || picked.length === 0) return;
-
-  // 找任務根目錄：優先在當前打開的文件附近找，否則讓用戶選
-  let taskRoot;
-  const active = vscode.window.activeTextEditor?.document.uri.fsPath;
-  if (active) taskRoot = findTaskRoot(active);
-  if (!taskRoot) {
-    const roots = findAllTaskRoots(folder.uri.fsPath);
-    if (roots.length === 1) {
-      taskRoot = roots[0];
-    } else if (roots.length > 1) {
-      const sel = await vscode.window.showQuickPick(
-        roots.map((r) => ({ label: path.basename(r), description: r, root: r })),
-        { placeHolder: '選擇目標開發任務' }
-      );
-      taskRoot = sel?.root;
-    }
-  }
-  if (!taskRoot) {
-    vscode.window.showWarningMessage('未找到開發任務（缺少 .aow-task.json），請先用「新建開發任務」。');
-    return;
-  }
-
-  const specDir = path.join(taskRoot, '開發文檔');
-  fs.mkdirSync(specDir, { recursive: true });
-  const imported = [];
-  for (const uri of picked) {
-    const dest = path.join(specDir, path.basename(uri.fsPath));
-    fs.copyFileSync(uri.fsPath, dest);
-    imported.push(path.basename(uri.fsPath));
-  }
-
-  // 更新 AI指令.md 的文檔索引
-  const promptFile = path.join(taskRoot, 'AI指令.md');
-  if (fs.existsSync(promptFile)) {
-    let content = fs.readFileSync(promptFile, 'utf8');
-    const list = imported.map((f) => `- ${f}（導入於 ${today()}）`).join('\n');
-    if (content.includes('（使用「ABAP: 導入開發文檔」命令後自動更新）')) {
-      content = content.replace('（使用「ABAP: 導入開發文檔」命令後自動更新）', list);
-    } else {
-      content += '\n' + list + '\n';
-    }
-    fs.writeFileSync(promptFile, content, 'utf8');
-  }
-
-  await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
-  vscode.window.showInformationMessage(`已導入 ${imported.length} 個文檔到「開發文檔/」：${imported.join('、')}`);
-}
-
 function findAllTaskRoots(dir, depth = 3) {
   const roots = [];
   if (depth < 0) return roots;
@@ -300,7 +176,7 @@ function findAllTaskRoots(dir, depth = 3) {
   }
   if (entries.some((e) => e.name === TASK_META)) {
     roots.push(dir);
-    return roots; // 不再向下遞迴
+    return roots;
   }
   for (const e of entries) {
     if (e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules') {
@@ -310,40 +186,30 @@ function findAllTaskRoots(dir, depth = 3) {
   return roots;
 }
 
-/* ---------------- 命令：備份代碼 ---------------- */
-
-async function backupCode(uri) {
-  let target = uri?.fsPath;
-  if (!target) {
-    const active = vscode.window.activeTextEditor?.document.uri.fsPath;
-    if (active && active.toLowerCase().endsWith('.abap')) {
-      target = active;
-    } else {
-      const folder = await pickWorkspaceFolder();
-      if (!folder) return;
-      const abapFiles = listFiles(folder.uri.fsPath, (f) => f.toLowerCase().endsWith('.abap'));
-      if (abapFiles.length === 0) {
-        vscode.window.showWarningMessage('工作區中沒有 .abap 文件。');
-        return;
-      }
-      const sel = await vscode.window.showQuickPick(
-        abapFiles.map((f) => ({ label: path.basename(f), description: f, file: f })),
-        { placeHolder: '選擇要備份的 .abap 文件' }
-      );
-      target = sel?.file;
-    }
+/** Resolve the task root: from a given URI, the active editor, or a quick pick. */
+async function resolveTaskRoot(uri) {
+  if (uri?.fsPath) {
+    const root = findTaskRoot(uri.fsPath);
+    if (root) return root;
   }
-  if (!target) return;
-
-  const taskRoot = findTaskRoot(target);
-  const stamp = timestamp();
-  const destDir = taskRoot
-    ? path.join(taskRoot, '備份代碼', stamp)
-    : path.join(path.dirname(target), '備份代碼', stamp);
-  fs.mkdirSync(destDir, { recursive: true });
-  const dest = path.join(destDir, path.basename(target));
-  fs.copyFileSync(target, dest);
-  vscode.window.showInformationMessage(`已備份：${dest}`);
+  const active = vscode.window.activeTextEditor?.document.uri.fsPath;
+  if (active) {
+    const root = findTaskRoot(active);
+    if (root) return root;
+  }
+  const folder = await pickWorkspaceFolder();
+  if (!folder) return undefined;
+  const roots = findAllTaskRoots(folder.uri.fsPath);
+  if (roots.length === 0) {
+    vscode.window.showWarningMessage(t('noTaskFound'));
+    return undefined;
+  }
+  if (roots.length === 1) return roots[0];
+  const sel = await vscode.window.showQuickPick(
+    roots.map((r) => ({ label: path.basename(r), description: r, root: r })),
+    { placeHolder: t('selectTargetTask') }
+  );
+  return sel?.root;
 }
 
 function listFiles(dir, filter, depth = 5) {
@@ -357,7 +223,7 @@ function listFiles(dir, filter, depth = 5) {
   }
   for (const e of entries) {
     const full = path.join(dir, e.name);
-    if (e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules' && e.name !== '備份代碼') {
+    if (e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules' && e.name !== 'backup') {
       out.push(...listFiles(full, filter, depth - 1));
     } else if (e.isFile() && filter(e.name)) {
       out.push(full);
@@ -366,96 +232,468 @@ function listFiles(dir, filter, depth = 5) {
   return out;
 }
 
-/* ---------------- 命令：保存對話記憶 ---------------- */
+function copyDir(src, dest, exclude = []) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (exclude.includes(entry.name)) continue;
+    const s = path.join(src, entry.name);
+    const d = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyDir(s, d, exclude);
+    else if (entry.isFile()) fs.copyFileSync(s, d);
+  }
+}
+
+/* ---------------- rule generation ---------------- */
+
+function loadBuiltinRules() {
+  const custom = getConfig().get('rulesTemplatePath');
+  if (custom && fs.existsSync(custom)) {
+    return fs.readFileSync(custom, 'utf8');
+  }
+  const builtin = path.join(__dirname, 'templates', 'rules.txt');
+  if (fs.existsSync(builtin)) return fs.readFileSync(builtin, 'utf8');
+  return DEFAULT_RULES;
+}
+
+/**
+ * Build the numbered rules file: built-in general rules (with placeholders
+ * resolved from settings) + user-defined custom rules from aow.customRules.
+ */
+function buildRules(meta) {
+  const base = loadBuiltinRules()
+    .replace(/\{PREFIX\}/g, meta.programPrefix || getConfig().get('programPrefix') || 'Z')
+    .replace(/\{SYSTEM_VERSION\}/g, meta.systemVersion || getConfig().get('systemVersion') || 'ECC 6.0')
+    .replace(/\{CODE_LANGUAGE\}/g, meta.codeLanguage || codeLanguage());
+  const custom = getConfig().get('customRules') || [];
+  const lines = base.trimEnd().split('\n');
+  for (const rule of custom) {
+    const text = String(rule).trim();
+    if (text) lines.push(`${lines.length + 1}. ${text}`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+/* ---------------- generated documents ---------------- */
+
+function buildAiPrompt(meta) {
+  return `# ${meta.taskName} — AI Development Brief
+
+## Task
+- Program: ${meta.programName}
+- Spec document: ${meta.specNo || '(to be added)'}
+- Site: ${meta.site || 'N/A'}
+- Description: ${meta.description || '(to be added)'}
+- Target system: ${meta.systemVersion}
+- Code language: ${meta.codeLanguage} (all comments and UI texts must be in this language)
+
+## Fixed requirements for the AI (from "rules/rules.txt")
+1. Follow the development standards strictly and obey the rules file.
+2. All comments and UI texts must be in ${meta.codeLanguage}. Never mix languages.
+3. Before every change, back up the current code to "backup/<timestamp>/".
+4. Save conversation memories as .txt files under "memory/"; read them first at the start of every conversation to align context.
+5. Images embedded in spec documents must be reviewed as well — do not ignore them.
+6. "aux/" holds table structures and field references for the spec.
+7. Generate the program header comment from the spec document; copy document numbers verbatim.
+8. Language-dependent values must use text elements / multi-language handling — no hard-coded literals.
+9. Final code goes into "src/". The developer copies it into SAP manually (offline environment — the AI cannot reach SAP).
+
+## Folder conventions
+- \`docs/\`      spec documents (filled by "ABAP: Import Spec Document")
+- \`src/\`       current program code
+- \`backup/\`    timestamped snapshots before every change
+- \`reference/\` existing programs for reference
+- \`aux/\`       table structures, field descriptions
+- \`memory/\`    conversation memories
+- \`test-data/\`, \`test-reports/\`
+
+## Spec document index
+(imported via "ABAP: Import Spec Document")
+`;
+}
+
+function buildProgramStub(meta) {
+  const line = '&' + '-'.repeat(68) + '*';
+  const title = [meta.taskName, meta.specNo && `Spec: ${meta.specNo}`].filter(Boolean).join(' — ');
+  return `*${line}
+*& Report  ${meta.programName}
+*& ${title}
+*& Description: ${meta.description || 'TBD'}
+*& System: ${meta.systemVersion}
+*& ${line.slice(1)}
+REPORT ${meta.programName.toLowerCase()}.
+
+* TODO: Develop according to "docs/" and "rules/rules.txt".
+`;
+}
+
+function buildMigrationNotes(meta, sourceMeta) {
+  return `# Migration Notes: ${sourceMeta.site || '?'} → ${meta.site}
+
+- Program: ${meta.programName}
+- Source task: ${sourceMeta.taskName} (site ${sourceMeta.site || 'N/A'})
+- Migrated at: ${new Date().toISOString()}
+- Code language changed: ${sourceMeta.codeLanguage} → ${meta.codeLanguage}
+
+## Checklist before pasting into the target system
+1. Convert all text elements / comment literals from "${sourceMeta.codeLanguage}" to "${meta.codeLanguage}".
+2. Review hard-coded values (plant codes, storage locations, movement types, form names) — they usually differ per site.
+3. Check printer / form settings (SAPScript, SmartForms, Smartform names are often locale-specific).
+4. Check number, date and quantity formats for the target locale.
+5. Confirm naming convention: ${meta.programPrefix}xx (program prefix may differ per site).
+6. Verify against the target system (${meta.systemVersion}) — the AI cannot access it; validation is manual via the cloud desktop.
+7. Rules have been regenerated for the target site: see "rules/rules.txt". Backup history starts fresh in this folder.
+`;
+}
+
+/* ---------------- activation ---------------- */
+
+/** @param {vscode.ExtensionContext} context */
+function activate(context) {
+  context.subscriptions.push(
+    vscode.commands.registerCommand('aow.newTask', newTask),
+    vscode.commands.registerCommand('aow.importSpec', importSpec),
+    vscode.commands.registerCommand('aow.backupCode', backupCode),
+    vscode.commands.registerCommand('aow.saveMemory', saveMemory),
+    vscode.commands.registerCommand('aow.genHeader', genHeader),
+    vscode.commands.registerCommand('aow.addRule', addRule),
+    vscode.commands.registerCommand('aow.migrateTask', migrateTask)
+  );
+}
+
+function deactivate() {}
+
+/* ---------------- command: new task ---------------- */
+
+async function newTask() {
+  const folder = await pickWorkspaceFolder();
+  if (!folder) return;
+
+  const taskName = await vscode.window.showInputBox({
+    prompt: t('taskNamePrompt'),
+    placeHolder: t('taskNamePlaceholder'),
+    validateInput: (v) => (v && v.trim() ? undefined : t('taskNameEmpty')),
+    ignoreFocusOut: true
+  });
+  if (!taskName) return;
+
+  const prefix = getConfig().get('programPrefix') || 'Z';
+  const progName = await vscode.window.showInputBox({
+    prompt: t('progNamePrompt'),
+    value: /^[ZY]/i.test(prefix) ? prefix + 'xx' : prefix.toUpperCase() + 'xx',
+    validateInput: (v) =>
+      /^[ZY][A-Z0-9_]{2,39}$/i.test(v || '') ? undefined : t('progNameInvalid'),
+    ignoreFocusOut: true
+  });
+  if (!progName) return;
+
+  const specNo = await vscode.window.showInputBox({
+    prompt: t('specNoPrompt'),
+    placeHolder: t('specNoPlaceholder'),
+    ignoreFocusOut: true
+  });
+  if (specNo === undefined) return;
+
+  const desc = await vscode.window.showInputBox({
+    prompt: t('descPrompt'),
+    placeHolder: t('descPlaceholder'),
+    ignoreFocusOut: true
+  });
+  if (desc === undefined) return;
+
+  const sites = getSites();
+  let site = sites[0];
+  if (sites.length > 1) {
+    const sel = await vscode.window.showQuickPick(
+      sites.map((s) => ({
+        label: s.name,
+        description: `${s.codeLanguage} · ${s.systemVersion}`,
+        site: s
+      })),
+      { placeHolder: t('sitePrompt') }
+    );
+    if (!sel) return;
+    site = sel.site;
+  }
+
+  const taskRoot = path.join(folder.uri.fsPath, taskName.trim());
+  if (fs.existsSync(taskRoot)) {
+    const go = await vscode.window.showWarningMessage(
+      `${t('folderExists')} ${taskRoot}`,
+      { modal: true },
+      t('useAnyway')
+    );
+    if (!go) return;
+  }
+
+  // 1. Standard directory tree (English names by convention)
+  fs.mkdirSync(taskRoot, { recursive: true });
+  for (const d of TASK_DIRS) fs.mkdirSync(path.join(taskRoot, d), { recursive: true });
+
+  const meta = {
+    taskName: taskName.trim(),
+    programName: progName.toUpperCase(),
+    specNo: (specNo || '').trim(),
+    description: (desc || '').trim(),
+    site: site.name,
+    codeLanguage: site.codeLanguage,
+    programPrefix: site.programPrefix || getConfig().get('programPrefix') || 'Z',
+    systemVersion: site.systemVersion || getConfig().get('systemVersion') || 'ECC 6.0',
+    createdAt: new Date().toISOString()
+  };
+
+  // 2. Rules file (built-in + custom rules from settings)
+  fs.writeFileSync(path.join(taskRoot, 'rules', 'rules.txt'), buildRules(meta), 'utf8');
+
+  // 3. Task metadata
+  fs.writeFileSync(path.join(taskRoot, TASK_META), JSON.stringify(meta, null, 2), 'utf8');
+
+  // 4. AI brief (entry prompt for any AI tool)
+  fs.writeFileSync(path.join(taskRoot, 'AI_PROMPT.md'), buildAiPrompt(meta), 'utf8');
+
+  // 5. Program stub in src/
+  const stub = path.join(taskRoot, 'src', `${meta.programName}.abap`);
+  if (!fs.existsSync(stub)) fs.writeFileSync(stub, buildProgramStub(meta), 'utf8');
+
+  await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
+  const doc = await vscode.workspace.openTextDocument(path.join(taskRoot, 'AI_PROMPT.md'));
+  await vscode.window.showTextDocument(doc);
+  vscode.window.showInformationMessage(`${t('taskCreated')} ${taskRoot}`);
+}
+
+/* ---------------- command: import spec document ---------------- */
+
+async function importSpec() {
+  const folder = await pickWorkspaceFolder();
+  if (!folder) return;
+
+  const picked = await vscode.window.showOpenDialog({
+    canSelectFiles: true,
+    canSelectFolders: false,
+    canSelectMany: true,
+    filters: {
+      'Spec documents': ['docx', 'doc', 'pdf', 'xlsx', 'xls', 'txt', 'png', 'jpg', 'jpeg'],
+      'All files': ['*']
+    },
+    title: t('pickSpec')
+  });
+  if (!picked || picked.length === 0) return;
+
+  const taskRoot = await resolveTaskRoot();
+  if (!taskRoot) return;
+
+  const docsDir = path.join(taskRoot, 'docs');
+  fs.mkdirSync(docsDir, { recursive: true });
+  const imported = [];
+  for (const uri of picked) {
+    fs.copyFileSync(uri.fsPath, path.join(docsDir, path.basename(uri.fsPath)));
+    imported.push(path.basename(uri.fsPath));
+  }
+
+  const promptFile = path.join(taskRoot, 'AI_PROMPT.md');
+  if (fs.existsSync(promptFile)) {
+    let content = fs.readFileSync(promptFile, 'utf8');
+    const list = imported.map((f) => `- ${f} (imported ${today()})`).join('\n');
+    if (content.includes('(imported via "ABAP: Import Spec Document")')) {
+      content = content.replace('(imported via "ABAP: Import Spec Document")', list);
+    } else {
+      content += '\n' + list + '\n';
+    }
+    fs.writeFileSync(promptFile, content, 'utf8');
+  }
+
+  await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
+  vscode.window.showInformationMessage(`${imported.length} ${t('specImported')} ${imported.join(', ')}`);
+}
+
+/* ---------------- command: backup code ---------------- */
+
+async function backupCode(uri) {
+  let target = uri?.fsPath;
+  if (!target) {
+    const active = vscode.window.activeTextEditor?.document.uri.fsPath;
+    if (active && active.toLowerCase().endsWith('.abap')) {
+      target = active;
+    } else {
+      const folder = await pickWorkspaceFolder();
+      if (!folder) return;
+      const abapFiles = listFiles(folder.uri.fsPath, (f) => f.toLowerCase().endsWith('.abap'));
+      if (abapFiles.length === 0) {
+        vscode.window.showWarningMessage(t('noAbapFiles'));
+        return;
+      }
+      const sel = await vscode.window.showQuickPick(
+        abapFiles.map((f) => ({ label: path.basename(f), description: f, file: f })),
+        { placeHolder: t('pickBackup') }
+      );
+      target = sel?.file;
+    }
+  }
+  if (!target) return;
+
+  const taskRoot = findTaskRoot(target);
+  const destDir = taskRoot
+    ? path.join(taskRoot, 'backup', timestamp())
+    : path.join(path.dirname(target), 'backup', timestamp());
+  fs.mkdirSync(destDir, { recursive: true });
+  fs.copyFileSync(target, path.join(destDir, path.basename(target)));
+  vscode.window.showInformationMessage(`${t('backedUp')} ${path.join(destDir, path.basename(target))}`);
+}
+
+/* ---------------- command: save conversation memory ---------------- */
 
 async function saveMemory(uri) {
-  let taskRoot = uri?.fsPath ? findTaskRoot(uri.fsPath) : undefined;
-  if (!taskRoot) {
-    const active = vscode.window.activeTextEditor?.document.uri.fsPath;
-    if (active) taskRoot = findTaskRoot(active);
-  }
-  if (!taskRoot) {
-    const folder = await pickWorkspaceFolder();
-    if (!folder) return;
-    const roots = findAllTaskRoots(folder.uri.fsPath);
-    if (roots.length === 0) {
-      vscode.window.showWarningMessage('未找到開發任務，請先用「新建開發任務」。');
-      return;
-    }
-    const sel = await vscode.window.showQuickPick(
-      roots.map((r) => ({ label: path.basename(r), description: r, root: r })),
-      { placeHolder: '選擇要保存記憶的開發任務' }
-    );
-    taskRoot = sel?.root;
-  }
+  const taskRoot = await resolveTaskRoot(uri);
   if (!taskRoot) return;
 
   const memo = await vscode.window.showInputBox({
-    prompt: '輸入本次對話記憶摘要（時間會自動記錄）',
-    placeHolder: '例如：已完成取數邏輯，下一步處理打印格式',
+    prompt: t('memoryPrompt'),
+    placeHolder: t('memoryPlaceholder'),
     ignoreFocusOut: true
   });
   if (!memo) return;
 
-  const dir = path.join(taskRoot, '記憶');
+  const dir = path.join(taskRoot, 'memory');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `memory_${timestamp()}.txt`);
   const meta = readTaskMeta(taskRoot);
   fs.writeFileSync(
     file,
-    `任務：${meta?.taskName || path.basename(taskRoot)}\n程式：${meta?.programName || '未知'}\n時間：${new Date().toLocaleString()}\n\n${memo}\n`,
+    `Task: ${meta?.taskName || path.basename(taskRoot)}\nProgram: ${meta?.programName || 'unknown'}\nSite: ${meta?.site || 'N/A'}\nTime: ${new Date().toLocaleString()}\n\n${memo}\n`,
     'utf8'
   );
-  vscode.window.showInformationMessage(`記憶已保存：${file}`);
+  vscode.window.showInformationMessage(`${t('memorySaved')} ${file}`);
 }
 
-/* ---------------- 命令：生成程式頭註釋 ---------------- */
+/* ---------------- command: generate program header ---------------- */
+
+const HEADER_LABELS = {
+  English: { report: 'Report', description: 'Description', system: 'System', version: 'Version', author: 'Author', note: 'Note' },
+  '简体中文': { report: '报表', description: '说明', system: '系统', version: '版本', author: '作者', note: '备注' },
+  '繁體中文': { report: '報表', description: '說明', system: '系統', version: '版本', author: '作者', note: '備註' }
+};
 
 async function genHeader() {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
-    vscode.window.showWarningMessage('請先打開一個 .abap 文件。');
+    vscode.window.showWarningMessage(t('noEditor'));
     return;
   }
   const filePath = editor.document.uri.fsPath;
-  const taskRoot = findTaskRoot(filePath);
-  const meta = taskRoot ? readTaskMeta(taskRoot) : undefined;
+  const meta = readTaskMeta(findTaskRoot(filePath) || filePath) || {};
+  const L = HEADER_LABELS[meta.codeLanguage] || HEADER_LABELS.English;
 
-  const progName = meta?.programName ||
+  const progName = meta.programName ||
     path.basename(filePath).replace(/\.abap$/i, '').toUpperCase();
-  const specNo = meta?.specNo || '';
-  const desc = meta?.description || meta?.taskName || '';
-
   const line = '&' + '-'.repeat(68) + '*';
-  const title = [meta?.taskName, specNo && `文檔編號：${specNo}`].filter(Boolean).join('　');
   const header = `*${line}
-*& Report  ${progName}
-*& ${title}
-*& 說明：${desc || '待補充'}
-*& 系統：${meta?.systemVersion || getConfig().get('systemVersion') || 'ECC 6.0'}
-*& 版本：V1.0    日期：${today()}    作者：
-*& 備註：本程式由 AI 依據開發文檔輔助生成，請貼回系統前人工覆核。
+*& ${L.report}  ${progName}
+*& ${[meta.taskName, meta.specNo && `Spec: ${meta.specNo}`].filter(Boolean).join(' — ')}
+*& ${L.description}: ${meta.description || 'TBD'}
+*& ${L.system}: ${meta.systemVersion || getConfig().get('systemVersion') || 'ECC 6.0'}
+*& ${L.version}: V1.0    Date: ${today()}    ${L.author}:
+*& ${L.note}: AI-generated from the spec documents — review before activating in SAP.
 *& ${line.slice(1)}
 `;
 
-  const pos = editor.selection.active;
-  await editor.edit((eb) => eb.insert(pos, header));
+  await editor.edit((eb) => eb.insert(editor.selection.active, header));
 }
 
-/* ---------------- 內建規則模板（備用） ---------------- */
+/* ---------------- command: add custom rule ---------------- */
 
-const DEFAULT_RULES = `1. 嚴格按照開發規範編碼
-2. 所有註釋與界面文本統一使用{LANGUAGE}，禁止混用
-3. 目標系統版本：{SYSTEM_VERSION}
-4. 每次修改代碼前，先在「備份代碼」下建立時間戳資料夾存放歷史版本
-5. 與 AI 的對話記憶保存為 txt 放入「記憶」資料夾，避免遺忘
-6. 每次對話開始前先讀取「記憶」資料夾，確保狀態對齊
-7. 最終代碼放入「修改代碼」資料夾
-8. 開發文檔中的圖片需一併參考，不可忽略
-9. 「輔助資料」中有開發文檔對應數據表的具體字段參考
-10. 程式頂部註釋根據開發文檔自動生成，文檔編號直接複製
-11. 特殊取值需做多語言處理，禁止硬編碼
-12. 程式名稱規則：{PREFIX}xx
+async function addRule() {
+  const rule = await vscode.window.showInputBox({
+    prompt: t('rulePrompt'),
+    placeHolder: t('rulePlaceholder'),
+    ignoreFocusOut: true
+  });
+  if (!rule) {
+    vscode.window.showInformationMessage(t('nothing'));
+    return;
+  }
+  const cfg = getConfig();
+  const rules = cfg.get('customRules') || [];
+  await cfg.update('customRules', [...rules, rule], vscode.ConfigurationTarget.Global);
+  vscode.window.showInformationMessage(`${t('ruleAdded')} ${rule}`);
+}
+
+/* ---------------- command: migrate task to another site ---------------- */
+
+async function migrateTask(uri) {
+  const taskRoot = await resolveTaskRoot(uri);
+  if (!taskRoot) return;
+  const meta = readTaskMeta(taskRoot);
+  if (!meta) {
+    vscode.window.showWarningMessage(t('noTaskFound'));
+    return;
+  }
+
+  const sites = getSites().filter((s) => s.name !== meta.site);
+  if (sites.length === 0) {
+    vscode.window.showWarningMessage('No other sites defined. Edit "aow.sites" in settings.');
+    return;
+  }
+  const sel = await vscode.window.showQuickPick(
+    sites.map((s) => ({
+      label: s.name,
+      description: `${s.codeLanguage} · ${s.systemVersion} · prefix ${s.programPrefix || getConfig().get('programPrefix')}`,
+      site: s
+    })),
+    { placeHolder: t('migratePickSite') }
+  );
+  if (!sel) return;
+  const target = sel.site;
+
+  const destRoot = `${taskRoot}_${target.name}`;
+  if (fs.existsSync(destRoot)) {
+    vscode.window.showWarningMessage(`${t('migrateExists')} ${destRoot}`);
+    return;
+  }
+
+  // Copy the task tree; backup history stays with the source task
+  copyDir(taskRoot, destRoot, ['backup', '.git']);
+
+  const newMeta = {
+    ...meta,
+    site: target.name,
+    codeLanguage: target.codeLanguage || meta.codeLanguage,
+    programPrefix: target.programPrefix || meta.programPrefix,
+    systemVersion: target.systemVersion || meta.systemVersion,
+    migratedFrom: meta.site,
+    migratedAt: new Date().toISOString()
+  };
+  fs.writeFileSync(path.join(destRoot, TASK_META), JSON.stringify(newMeta, null, 2), 'utf8');
+
+  // Regenerate rules for the target site
+  fs.writeFileSync(path.join(destRoot, 'rules', 'rules.txt'), buildRules(newMeta), 'utf8');
+
+  // Migration checklist
+  fs.writeFileSync(path.join(destRoot, 'MIGRATION.md'), buildMigrationNotes(newMeta, meta), 'utf8');
+
+  await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
+  vscode.window.showInformationMessage(`${t('migrated')} ${target.name} — ${destRoot}`);
+}
+
+/* ---------------- defaults ---------------- */
+
+const DEFAULT_SITES = [
+  { name: 'CN', codeLanguage: '简体中文', programPrefix: 'ZRMMW15', systemVersion: 'ECC 6.0' },
+  { name: 'TW', codeLanguage: '繁體中文', programPrefix: 'ZRMMW15', systemVersion: 'ECC 6.0' },
+  { name: 'EN', codeLanguage: 'English', programPrefix: 'ZRMMW15', systemVersion: 'S/4HANA' }
+];
+
+const DEFAULT_RULES = `1. Follow the development standards strictly.
+2. All comments and UI texts must be in {CODE_LANGUAGE}. Never mix languages.
+3. Target system release: {SYSTEM_VERSION} (adjust if needed).
+4. Before every code change, create a timestamped folder under "backup/" and save the current version there.
+5. Save all AI conversation memories as .txt files under "memory/".
+6. At the start of every conversation, read the "memory/" folder first to align context.
+7. The final code goes into "src/"; the developer copies it into SAP manually.
+8. Images embedded in spec documents must be reviewed, not ignored.
+9. "aux/" contains table structures and field references for the spec.
+10. The program header comment is generated from the spec document; copy document numbers verbatim.
+11. Language-dependent values must use text elements / multi-language handling — no hard-coded literals.
+12. Program naming convention: {PREFIX}xx.
+13. This environment is offline — the AI cannot connect to SAP; all in-system verification is done by the developer via the cloud desktop.
 `;
 
 module.exports = { activate, deactivate };

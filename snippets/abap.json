@@ -1,7 +1,7 @@
 {
   "ABAP Program Header": {
     "prefix": "aowheader",
-    "description": "程式頭註釋（ABAP Offline Workbench 風格）",
+    "description": "Program header comment (ABAP Offline Workbench style)",
     "body": [
       "*&---------------------------------------------------------------------*",
       "*& Report  ${1:ZPROGRAM}",

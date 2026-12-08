@@ -1,65 +1,79 @@
 # ABAP Offline Workbench
 
-離線 ABAP AI 開發工作台 —— 針對**無法（或不放心）讓 AI 直接連接 SAP 系統**的開發場景：
+An **offline ABAP AI development workbench** — for teams that cannot (or do not want to) let an AI tool connect to their SAP system:
 
-- 公司只允許通過 VPN 登錄雲桌面操作 SAP，本機無法系統直連；
-- 不放心把 AI 工具接進生產/開發系統；
-- 但希望用 AI 輔助完成 ABAP 開發。
+- SAP is only reachable through a VPN + cloud desktop, so the local machine cannot talk to the system directly;
+- compliance rules forbid plugging AI tools into DEV/QAS/PRD;
+- but you still want AI-assisted ABAP development.
 
-本插件把你的「本地目錄」變成一套標準的 AI 開發工作台：**初始化程式目錄 → 自動生成規則文件 → 導入開發文檔 → 交給任意 AI 開發 → 備份/記憶管理 → 貼回 SAP 系統**。
+This extension turns a local folder into a standard AI workbench: **scaffold a task → generate the rules file → import spec documents → let any AI tool develop against them → manage backups & memories → paste the result back into SAP**. Everything stays on your machine.
 
-## 功能
+## Features
 
-| 命令 | 說明 |
+| Command | What it does |
 | --- | --- |
-| `ABAP: 新建開發任務` | 輸入程式名、文檔編號、簡述後，一鍵創建標準目錄、`基礎規則.txt`、`AI指令.md` 和程式骨架 |
-| `ABAP: 導入開發文檔` | 把開發規格書（docx/pdf/xlsx/截圖）拷入 `開發文檔/` 並更新文檔索引 |
-| `ABAP: 備份代碼` | 把當前 `.abap` 存入 `備份代碼/<時間戳>/`（也可在資源管理器右鍵 .abap 文件） |
-| `ABAP: 保存對話記憶` | 把 AI 對話摘要存為 `記憶/memory_<時間戳>.txt`，下次對話前先讀取對齊狀態 |
-| `ABAP: 生成程式頭註釋` | 依據任務元數據自動生成 ABAP 程式頭註釋（也可右鍵編輯器） |
+| `ABAP: New Development Task` | Ask for program name, spec number, description and site; creates the standard English-named folder tree, `rules/rules.txt`, `AI_PROMPT.md` and a program stub |
+| `ABAP: Import Spec Document` | Copies spec documents (docx/pdf/xlsx/screenshots) into `docs/` and updates the document index in `AI_PROMPT.md` |
+| `ABAP: Backup Code` | Saves the current `.abap` into `backup/<timestamp>/` (also available from the Explorer right-click menu) |
+| `ABAP: Save Conversation Memory` | Writes the conversation summary to `memory/memory_<timestamp>.txt`; read it first next time to align context |
+| `ABAP: Generate Program Header` | Inserts a program header comment based on task metadata (right-click in the editor) |
+| `ABAP: Add Custom Rule` | Quick-add a rule to `aow.customRules`; it is appended to every generated rules file |
+| `ABAP: Migrate Task to Another Site` | Multi-site migration: copies the task to `<task>_<SITE>`, rewrites rules for the target site (language, prefix, system version) and writes a `MIGRATION.md` checklist |
 
-另外內建：
+Bundled extras:
 
-- `.abap` 文件基礎語法高亮、註釋配置與代碼片段（`aowheader`、`sel`、`loop`、`form`）；
-- 規則模板可通過設置 `aow.rulesTemplatePath` 替換為公司自己的開發規範。
+- Basic ABAP syntax highlighting, comment configuration and snippets (`aowheader`, `sel`, `loop`, `form`);
+- UI of the extension itself is localised — English / 简体中文 (`aow.uiLanguage`);
+- The full rules template can be replaced with your company's standard via `aow.rulesTemplatePath`.
 
-## 任務目錄結構
+## Task folder structure
 
 ```
-<工作區>/<任務名稱>/
-├── .aow-task.json        ← 任務元數據（程式名、文檔編號、系統版本……）
-├── AI指令.md             ← 貼給任意 AI 的入口提示，含規則摘要與文檔索引
-├── 開發文檔/              ← 開發規格書（由「導入開發文檔」命令填充）
-├── 規則/基礎規則.txt      ← AI 開發規則（創建時生成，可手動改）
-├── 修改代碼/              ← 當前版本程式
-├── 備份代碼/<時間戳>/     ← 每次修改前的快照
-├── 參考代碼/              ← 可參考的現有程序
-├── 記憶/                  ← AI 對話記憶
-├── 輔助資料/              ← 表結構、字段說明
-├── 測試數據/
-└── 測試報告/
+<workspace>/<task-name>/
+├── .aow-task.json      ← task metadata (program, spec no., site, code language...)
+├── AI_PROMPT.md        ← entry prompt for any AI tool: rules summary + doc index
+├── docs/               ← spec documents (filled by "Import Spec Document")
+├── rules/rules.txt     ← AI rules (generated; editable afterwards)
+├── src/                ← current program code
+├── backup/<timestamp>/ ← snapshot before every change
+├── reference/          ← existing programs for reference
+├── memory/             ← conversation memories
+├── aux/                ← table structures, field references
+├── test-data/
+└── test-reports/
 ```
 
-## 使用流程
+## Typical workflow
 
-1. `Ctrl+Shift+P` → `ABAP: 新建開發任務`，填寫程式名（如 `ZRMMW1520`）、FS 編號。
-2. 把開發規格書拖進來，或執行 `ABAP: 導入開發文檔`。
-3. 打開 `AI指令.md`，全文複製，貼到你用的任意 AI 工具開始開發。
-4. 每輪重要修改前執行 `ABAP: 備份代碼`；每輪對話結束執行 `ABAP: 保存對話記憶`。
-5. 最終代碼在 `修改代碼/` 中，複製到雲桌面的 SAP 系統（SE38/SE80）激活測試。
+1. `Ctrl+Shift+P` → `ABAP: New Development Task`, enter program name (e.g. `ZRMMW1520`), FS number, pick a site.
+2. Drop the spec into `docs/`, or run `ABAP: Import Spec Document`.
+3. Open `AI_PROMPT.md`, copy everything, paste it into whatever AI tool you use.
+4. Before each significant change run `ABAP: Backup Code`; at the end of each conversation run `ABAP: Save Conversation Memory`.
+5. Final code lives in `src/` — paste it into SAP (SE38/SE80) on the cloud desktop, activate and test.
 
-## 設置
+## Multi-site migration
 
-| 設置項 | 默認值 | 說明 |
+For programs developed at one site and rolled out to another (e.g. `Z001` developed at the **CN** site, then migrated to the **TW** site):
+
+1. Define your sites in `aow.sites` (name, code language, program prefix, system version) — CN / TW / EN are preconfigured.
+2. Run `ABAP: Migrate Task to Another Site`, pick the target site.
+3. The extension creates `<task>_<SITE>` with fresh metadata, site-specific rules (language, naming convention, system release) and a `MIGRATION.md` checklist covering text-element conversion, hard-coded values, printer/form settings and locale formats. Backup history stays with the source task.
+
+## Settings
+
+| Setting | Default | Description |
 | --- | --- | --- |
-| `aow.language` | `繁體中文` | 生成規則與頭註釋的語言 |
-| `aow.programPrefix` | `ZRMMW15` | 自訂程式名稱前綴 |
-| `aow.systemVersion` | `ECC 6.0` | 目標 SAP 系統版本 |
-| `aow.rulesTemplatePath` | `（空）` | 公司自定義規則模板路徑 |
+| `aow.uiLanguage` | `English` | UI language of the extension (English / 简体中文) |
+| `aow.codeLanguage` | `English` | Language for code comments and UI texts — dropdown with all common languages |
+| `aow.programPrefix` | `ZRMMW15` | Default custom program prefix |
+| `aow.systemVersion` | `ECC 6.0` | Default target SAP release |
+| `aow.customRules` | `[]` | Custom rules appended to every generated rules file |
+| `aow.sites` | CN / TW / EN | Site definitions for multi-site development & migration |
+| `aow.rulesTemplatePath` | `""` | Path to a company-specific rules template |
 
-## 離線聲明
+## Offline guarantee
 
-本插件**不連接任何 SAP 系統**，不上傳任何代碼與文檔，所有數據僅保存在本地工作區。適合有合規限制、無法把 AI 接入系統的團隊。
+This extension **never connects to any SAP system** and never uploads code or documents — everything lives in your local workspace. Suitable for teams with strict compliance requirements.
 
 ## License
 
