@@ -1,5 +1,10 @@
 # Change Log
 
+## 0.3.1
+
+- Site presets renamed to TEST-CN / TEST-TW / TEST-EN to make clear they are examples — replace them with real sites in `aow.sites`.
+- Task creation now also generates a README inside the task folder explaining every folder's purpose; generated in the code language chosen at creation (fully localised for English / 简体中文 / 繁體中文, English fallback for other languages).
+
 ## 0.3.0
 
 - Code language and system release are now independent per-task dropdowns at task creation (no longer bound to sites).

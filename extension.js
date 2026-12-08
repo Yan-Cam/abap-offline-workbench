@@ -354,6 +354,123 @@ function buildAiPrompt(meta) {
 `;
 }
 
+/**
+ * Per-task README explaining the folder structure, generated in the code
+ * language chosen at task creation. Fully localised for English,
+ * Simplified and Traditional Chinese; other languages fall back to English.
+ */
+const TASK_README_BUILDERS = {
+  en: (m) => `# ${m.taskName}
+
+| | |
+| --- | --- |
+| Program | ${m.programName} |
+| FS number | ${m.fsNo || '—'} |
+| DWP number | ${m.dwpNo || '—'} |
+| Description | ${m.description || '—'} |
+| Code language | ${m.codeLanguage} |
+| System | ${m.systemVersion} |
+| Created | ${today()} |
+
+## What goes where
+
+| Folder | Purpose |
+| --- | --- |
+| \`docs/\` | Spec documents — FS spec, screenshots, related files. Import via "ABAP: Import Spec Document". |
+| \`rules/rules.txt\` | The rules the AI must follow. Generated at creation; edit freely. |
+| \`src/\` | Current program code. The final version to paste into SAP. |
+| \`backup/<timestamp>/\` | Snapshots of the code before every change. Create via "ABAP: Backup Code". |
+| \`reference/\` | Existing programs or code snippets for the AI to follow as reference. |
+| \`memory/\` | Conversation memories ("ABAP: Save Conversation Memory"). Read these first at the start of every new conversation. |
+| \`aux/\` | Table structures, field descriptions and other supporting data referenced by the spec. |
+| \`test-data/\` | Test data, screenshots of selection screens, sample inputs. |
+| \`test-reports/\` | Test results and sign-off records. |
+
+## Working with AI
+
+1. Paste the content of \`AI_PROMPT.md\` into your AI tool as the opening message.
+2. The AI must read \`rules/rules.txt\` first; at the start of each new conversation it must read \`memory/\` to restore context.
+3. Back up before every significant change; save a memory at the end of every conversation.
+4. The final code goes into \`src/\` — paste it into SAP manually. This environment is offline; the AI cannot access SAP.
+`,
+
+  'zh-CN': (m) => `# ${m.taskName}
+
+| | |
+| --- | --- |
+| 程序 | ${m.programName} |
+| FS 编号 | ${m.fsNo || '—'} |
+| DWP 编号 | ${m.dwpNo || '—'} |
+| 简述 | ${m.description || '—'} |
+| 代码语言 | ${m.codeLanguage} |
+| 系统版本 | ${m.systemVersion} |
+| 创建时间 | ${today()} |
+
+## 各文件夹说明
+
+| 文件夹 | 用途 |
+| --- | --- |
+| \`docs/\` | 开发文档——规格书、截图、相关资料。用命令 "ABAP: Import Spec Document" 导入。 |
+| \`rules/rules.txt\` | AI 必须遵守的规则。创建时生成，可手工修改。 |
+| \`src/\` | 当前程序代码。最终版本，负责贴回 SAP 系统。 |
+| \`backup/<时间戳>/\` | 每次修改前的代码快照。用命令 "ABAP: Backup Code" 创建。 |
+| \`reference/\` | 供 AI 参考的现有程序或代码片段。 |
+| \`memory/\` | 对话记忆（命令 "ABAP: Save Conversation Memory"）。每次新对话开始前先让 AI 读取，恢复上下文。 |
+| \`aux/\` | 开发文档对应的表结构、字段说明等辅助资料。 |
+| \`test-data/\` | 测试数据、选择界面截图、示例输入。 |
+| \`test-reports/\` | 测试结果与签收记录。 |
+
+## AI 协作方式
+
+1. 把 \`AI_PROMPT.md\` 的全文作为开场白发给你使用的 AI 工具。
+2. AI 必须先读 \`rules/rules.txt\`；每轮新对话开始前必须先读 \`memory/\` 恢复上下文。
+3. 每次重要修改前先备份；每轮对话结束保存记忆。
+4. 最终代码放入 \`src/\`，手工贴回 SAP 系统。本环境为离线开发，AI 无法访问 SAP。
+`,
+
+  'zh-TW': (m) => `# ${m.taskName}
+
+| | |
+| --- | --- |
+| 程式 | ${m.programName} |
+| FS 編號 | ${m.fsNo || '—'} |
+| DWP 編號 | ${m.dwpNo || '—'} |
+| 簡述 | ${m.description || '—'} |
+| 代碼語言 | ${m.codeLanguage} |
+| 系統版本 | ${m.systemVersion} |
+| 建立時間 | ${today()} |
+
+## 各資料夾說明
+
+| 資料夾 | 用途 |
+| --- | --- |
+| \`docs/\` | 開發文檔——規格書、截圖、相關資料。用命令 "ABAP: Import Spec Document" 匯入。 |
+| \`rules/rules.txt\` | AI 必須遵守的規則。建立時產生，可手工修改。 |
+| \`src/\` | 當前程式代碼。最終版本，負責貼回 SAP 系統。 |
+| \`backup/<時間戳>/\` | 每次修改前的代碼快照。用命令 "ABAP: Backup Code" 建立。 |
+| \`reference/\` | 供 AI 參考的現有程式或代碼片段。 |
+| \`memory/\` | 對話記憶（命令 "ABAP: Save Conversation Memory"）。每次新對話開始前先讓 AI 讀取，恢復上下文。 |
+| \`aux/\` | 開發文檔對應的表結構、欄位說明等輔助資料。 |
+| \`test-data/\` | 測試資料、選擇畫面截圖、範例輸入。 |
+| \`test-reports/\` | 測試結果與簽收記錄。 |
+
+## AI 協作方式
+
+1. 把 \`AI_PROMPT.md\` 的全文作為開場白貼給你使用的 AI 工具。
+2. AI 必須先讀 \`rules/rules.txt\`；每輪新對話開始前必須先讀 \`memory/\` 恢復上下文。
+3. 每次重要修改前先備份；每輪對話結束保存記憶。
+4. 最終代碼放入 \`src/\`，手工貼回 SAP 系統。本環境為離線開發，AI 無法訪問 SAP。
+`
+};
+
+function buildTaskReadme(meta) {
+  const builder =
+    meta.codeLanguage === '简体中文' ? TASK_README_BUILDERS['zh-CN']
+    : meta.codeLanguage === '繁體中文' ? TASK_README_BUILDERS['zh-TW']
+    : TASK_README_BUILDERS.en;
+  return builder(meta);
+}
+
 function buildProgramStub(meta) {
   const line = '&' + '-'.repeat(68) + '*';
   const title = [
@@ -512,12 +629,15 @@ async function newTask() {
   // 4. AI brief (entry prompt for any AI tool)
   fs.writeFileSync(path.join(taskRoot, 'AI_PROMPT.md'), buildAiPrompt(meta), 'utf8');
 
-  // 5. Program stub in src/
+  // 5. Folder guide, generated in the code language chosen above
+  fs.writeFileSync(path.join(taskRoot, 'README.md'), buildTaskReadme(meta), 'utf8');
+
+  // 6. Program stub in src/
   const stub = path.join(taskRoot, 'src', `${meta.programName}.abap`);
   if (!fs.existsSync(stub)) fs.writeFileSync(stub, buildProgramStub(meta), 'utf8');
 
   await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
-  const doc = await vscode.workspace.openTextDocument(path.join(taskRoot, 'AI_PROMPT.md'));
+  const doc = await vscode.workspace.openTextDocument(path.join(taskRoot, 'README.md'));
   await vscode.window.showTextDocument(doc);
   vscode.window.showInformationMessage(`${t('taskCreated')} ${taskRoot}`);
 }
@@ -738,9 +858,9 @@ async function migrateTask(uri) {
 /* ---------------- defaults ---------------- */
 
 const DEFAULT_SITES = [
-  { name: 'CN', codeLanguage: '简体中文', programPrefix: 'ZRMMW15', systemVersion: 'ECC 6.0' },
-  { name: 'TW', codeLanguage: '繁體中文', programPrefix: 'ZRMMW15', systemVersion: 'ECC 6.0' },
-  { name: 'EN', codeLanguage: 'English', programPrefix: 'ZRMMW15', systemVersion: 'S/4HANA' }
+  { name: 'TEST-CN', codeLanguage: '简体中文', programPrefix: 'ZRMMW15', systemVersion: 'ECC 6.0' },
+  { name: 'TEST-TW', codeLanguage: '繁體中文', programPrefix: 'ZRMMW15', systemVersion: 'ECC 6.0' },
+  { name: 'TEST-EN', codeLanguage: 'English', programPrefix: 'ZRMMW15', systemVersion: 'S/4HANA' }
 ];
 
 const DEFAULT_RULES = `1. Follow the development standards strictly.

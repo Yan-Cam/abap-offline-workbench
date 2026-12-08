@@ -2,7 +2,7 @@
   "name": "abap-offline-workbench",
   "displayName": "ABAP Offline Workbench",
   "description": "Offline ABAP AI development workbench: develop ABAP with any AI tool without connecting it to your SAP system. Scaffolds task folders, rules, spec documents, backups and memories, and supports multi-site migration.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "unrpyc",
   "license": "MIT",
   "repository": {
@@ -122,25 +122,25 @@
           },
           "default": [
             {
-              "name": "CN",
+              "name": "TEST-CN",
               "codeLanguage": "简体中文",
               "programPrefix": "ZRMMW15",
               "systemVersion": "ECC 6.0"
             },
             {
-              "name": "TW",
+              "name": "TEST-TW",
               "codeLanguage": "繁體中文",
               "programPrefix": "ZRMMW15",
               "systemVersion": "ECC 6.0"
             },
             {
-              "name": "EN",
+              "name": "TEST-EN",
               "codeLanguage": "English",
               "programPrefix": "ZRMMW15",
               "systemVersion": "S/4HANA"
             }
           ],
-          "description": "Site definitions for multi-site development and migration (e.g. develop at CN site, migrate to TW site)."
+          "description": "Site presets for multi-site development and migration (e.g. develop at one site, migrate to another). The TEST-* entries are examples only — replace them with your real sites."
         },
         "aow.rulesTemplatePath": {
           "type": "string",

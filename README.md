@@ -5,7 +5,7 @@
 <h1 align="center">ABAP Offline Workbench</h1>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.3.0-blue.svg" alt="Version 0.3.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.3.1-blue.svg" alt="Version 0.3.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/VS%20Code-%5E1.85.0-007ACC.svg" alt="VS Code ^1.85.0" />
   <img src="https://img.shields.io/badge/SAP-offline-orange.svg" alt="SAP offline" />
@@ -31,7 +31,7 @@ This extension turns a local folder into a standard AI workbench: **scaffold a t
 
 | Command | What it does |
 | --- | --- |
-| `ABAP: New Development Task` | Ask for program name, FS number, DWP number, description, code language and system release; creates the standard English-named folder tree, `rules/rules.txt`, `AI_PROMPT.md` and a program stub |
+| `ABAP: New Development Task` | Ask for program name, FS number, DWP number, description, code language and system release; creates the standard English-named folder tree, `rules/rules.txt`, `AI_PROMPT.md`, a program stub and a folder-guide README in the chosen code language |
 | `ABAP: Import Spec Document` | Copies spec documents (docx/pdf/xlsx/screenshots) into `docs/` and updates the document index in `AI_PROMPT.md` |
 | `ABAP: Backup Code` | Saves the current `.abap` into `backup/<timestamp>/` (also in the Explorer right-click menu) |
 | `ABAP: Save Conversation Memory` | Writes the conversation summary to `memory/memory_<timestamp>.txt`; read it first next time to align context |
@@ -46,6 +46,7 @@ Extras: basic ABAP syntax highlighting and snippets (`aowheader`, `sel`, `loop`,
 ```
 <workspace>/<task-name>/
 ├── .aow-task.json      ← task metadata (program, FS/DWP no., code language, system...)
+├── README.md           ← folder guide, generated in the task's code language
 ├── AI_PROMPT.md        ← entry prompt for any AI tool
 ├── docs/               ← spec documents
 ├── rules/rules.txt     ← AI rules (generated; editable)
@@ -104,8 +105,8 @@ Extras: basic ABAP syntax highlighting and snippets (`aowheader`, `sel`, `loop`,
 
 #### 6. Multi-site migration (e.g. CN → TW)
 
-1. Define your sites in `aow.sites` (name / code language / program prefix / system version) — used as migration presets.
-2. Run **`ABAP: Migrate Task to Another Site`** → pick the target site (e.g. `TW`).
+1. Define your sites in `aow.sites` (name / code language / program prefix / system version) — used as migration presets. The preconfigured TEST-CN / TEST-TW / TEST-EN entries are examples only; replace them with your real sites.
+2. Run **`ABAP: Migrate Task to Another Site`** → pick the target site (e.g. `TEST-TW`).
 3. A new folder `<task>_TW` appears with:
    - updated `.aow-task.json` (site, language, prefix, system version);
    - a regenerated `rules/rules.txt` for the target site;
@@ -204,8 +205,8 @@ MIT
 
 #### 6. 多 Site 迁移（例：CN → TW）
 
-1. 在 `aow.sites` 里定义各站点预设（名称 / 代码语言 / 程序前缀 / 系统版本）；
-2. 执行 **`ABAP: Migrate Task to Another Site`** → 选目标站点（如 `TW`）；
+1. 在 `aow.sites` 里定义各站点预设（名称 / 代码语言 / 程序前缀 / 系统版本）；预置的 TEST-CN / TEST-TW / TEST-EN 仅为示例，请替换为你的真实站点；
+2. 执行 **`ABAP: Migrate Task to Another Site`** → 选目标站点（如 `TEST-TW`）；
 3. 生成 `<任务>_TW` 文件夹，内含：
    - 更新后的 `.aow-task.json`（站点、语言、前缀、系统版本）；
    - 按目标站点重新生成的 `rules/rules.txt`；
